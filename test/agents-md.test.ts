@@ -123,6 +123,35 @@ describe('AGENTS.md rules', () => {
     }
   });
 
+  it('suppresses broken paths on exactly the next line outside fences', () => {
+    const dir = makeTempDir();
+    try {
+      const directive = '<!-- agents-md-lint-disable-next-line -->';
+      const content = [
+        directive,
+        'Generated: `dist/cli.js` and [seed](.seed/).',
+        'Missing: `src/other.ts`.',
+        '```md',
+        directive,
+        '```',
+        'Still missing: `src/fenced.ts`.',
+        directive,
+        '',
+        'After a blank line: `src/later.ts`.',
+      ].join('\n');
+
+      const findings = checkAgentsMdContent(content, dir, { maxTokens: 1 });
+      assert.deepEqual(
+        findings.filter((finding) => finding.rule === 'agents/broken-path').map((finding) => finding.line),
+        [3, 7, 10],
+      );
+      assert.ok(findings.some((finding) => finding.rule === 'agents/token-budget'));
+      assert.ok(findings.some((finding) => finding.rule === 'agents/verification-gate'));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('warns when no verification gate is mentioned', () => {
     const dir = makeTempDir();
     try {

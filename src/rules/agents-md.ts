@@ -4,6 +4,7 @@ import type { Finding, LintOptions } from '../types.js';
 import { localLinkTarget, MARKDOWN_LINK_RE } from './markdown-links.js';
 
 const FILE_NAME = 'AGENTS.md';
+const DISABLE_NEXT_LINE_COMMENT = '<!-- agents-md-lint-disable-next-line -->';
 const VERIFICATION_KEYWORD_RE =
   /\b(test|tests|lint|check|build|typecheck|verify|pytest|jest|vitest|eslint|tsc|cargo\s+test|go\s+test|npm\s+run)\b/i;
 const CLI_VERIFICATION_RE =
@@ -58,6 +59,9 @@ function collectCodeRegions(content: string): string {
     const trimmed = line.trim();
     if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
       inFencedBlock = !inFencedBlock;
+      continue;
+    }
+    if (trimmed === DISABLE_NEXT_LINE_COMMENT) {
       continue;
     }
     if (inFencedBlock) {
@@ -135,6 +139,7 @@ export function checkAgentsMdContent(
 
   const lines = content.split(/\r?\n/);
   let inFencedBlock = false;
+  let ignoredPathLine = -1;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
@@ -144,6 +149,14 @@ export function checkAgentsMdContent(
       continue;
     }
     if (inFencedBlock) {
+      continue;
+    }
+
+    if (trimmed === DISABLE_NEXT_LINE_COMMENT) {
+      ignoredPathLine = i + 1;
+      continue;
+    }
+    if (i === ignoredPathLine) {
       continue;
     }
 

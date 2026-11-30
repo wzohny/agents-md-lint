@@ -35,7 +35,7 @@ npx @wzohny/agents-md-lint [path] [options]
 
 1. **`agents/non-empty`** (`error`): File must not be empty or whitespace-only.
 2. **`agents/token-budget`** (`warn`): Estimated token count (`chars / 4`) exceeds `--max-tokens` (default 2000).
-3. **`agents/broken-path`** (`error`): Relative file and directory paths in backticks or Markdown links must exist on disk. Ignore external URLs, same-document anchors, CLI flags, and shell commands.
+3. **`agents/broken-path`** (`error`): Relative file and directory paths in backticks or Markdown links must exist on disk. Ignore external URLs, same-document anchors, CLI flags, and shell commands. A standalone `<!-- agents-md-lint-disable-next-line -->` comment outside a fenced block skips this rule on the immediately following line.
 4. **`agents/verification-gate`** (`warn`): File should mention at least one verification/test/lint command (e.g., `test`, `lint`, `check`, `build`, `pytest`, `cargo test`).
 
 ### B. `llms.txt` Rules (checked if `llms.txt` exists; silent if absent)
