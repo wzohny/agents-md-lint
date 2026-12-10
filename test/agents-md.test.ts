@@ -152,6 +152,47 @@ describe('AGENTS.md rules', () => {
     }
   });
 
+  it('flags npm run targets missing from package.json scripts', () => {
+    const dir = makeTempDir();
+    try {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { check: 'echo ok' } }));
+      const content = [
+        '# AGENTS.md',
+        'Run `npm run check` and `npm run lint` before committing.',
+        '```sh',
+        'npm run release',
+        '```',
+        'Prose mention of npm run ghost is not checked.',
+        '<!-- agents-md-lint-disable-next-line -->',
+        'Docs example: `npm run example-only`.',
+      ].join('\n');
+
+      const missing = checkAgentsMdContent(content, dir, { maxTokens: 2000 })
+        .filter((finding) => finding.rule === 'agents/npm-script');
+      assert.deepEqual(missing.map((finding) => finding.line), [2, 4]);
+      assert.equal(missing[0]?.severity, 'error');
+      assert.match(missing[0]?.message ?? '', /"lint"/);
+      assert.match(missing[1]?.message ?? '', /"release"/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips npm run checks when package.json is absent or invalid', () => {
+    const dir = makeTempDir();
+    try {
+      const content = '# AGENTS.md\nRun `npm run ghost`.';
+      const npmFindings = () => checkAgentsMdContent(content, dir, { maxTokens: 2000 })
+        .filter((finding) => finding.rule === 'agents/npm-script');
+      assert.equal(npmFindings().length, 0);
+
+      fs.writeFileSync(path.join(dir, 'package.json'), '{ not json');
+      assert.equal(npmFindings().length, 0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('warns when no verification gate is mentioned', () => {
     const dir = makeTempDir();
     try {
