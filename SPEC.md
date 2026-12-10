@@ -37,6 +37,7 @@ npx @wzohny/agents-md-lint [path] [options]
 2. **`agents/token-budget`** (`warn`): Estimated token count (`chars / 4`) exceeds `--max-tokens` (default 2000).
 3. **`agents/broken-path`** (`error`): Relative file and directory paths in backticks or Markdown links must exist on disk. Ignore external URLs, same-document anchors, CLI flags, and shell commands. A standalone `<!-- agents-md-lint-disable-next-line -->` comment outside a fenced block skips this rule on the immediately following line.
 4. **`agents/verification-gate`** (`warn`): File should mention at least one verification/test/lint command (e.g., `test`, `lint`, `check`, `build`, `pytest`, `cargo test`).
+5. **`agents/npm-script`** (`error`): Each `npm run <name>` in inline code or fenced blocks must match a key in the `scripts` field of `package.json` in the same directory. Skipped when `package.json` is absent or invalid JSON. Prose mentions are not checked. The `<!-- agents-md-lint-disable-next-line -->` directive also suppresses this rule.
 
 ### B. `llms.txt` Rules (checked if `llms.txt` exists; silent if absent)
 

@@ -10,6 +10,7 @@ const VERIFICATION_KEYWORD_RE =
 const CLI_VERIFICATION_RE =
   /\b(?:(?:npm|pnpm|yarn|bun)\s+(?:run|test|ci)\b|npx\b|pytest\b|jest\b|vitest\b|eslint\b|tsc\b|cargo\s+test\b|go\s+test\b|make\s+(?:test|check|lint|build|verify|ci)\b)/i;
 const INLINE_CODE_RE = /`([^`\n]+)`/g;
+const NPM_RUN_RE = /\bnpm\s+run\s+([A-Za-z0-9:_.-]+)/g;
 const BARE_EXTENSION_RE = /^\.[a-z0-9]{1,6}$/i;
 const VERSION_LIKE_RE = /^v?\d+\.\d+(?:\.\d+)?$/i;
 const DISALLOWED_PATH_CHARS_RE = /[\s*?<>|"'\[\]{}()$=,:;@]/;
@@ -109,6 +110,40 @@ function looksLikeRepoPath(raw: string): boolean {
   return /^[A-Za-z0-9_.-]+$/.test(token) && hasKnownExtension(token);
 }
 
+function readNpmScripts(rootDir: string): Set<string> | null {
+  const pkgPath = path.join(rootDir, 'package.json');
+  if (!fs.existsSync(pkgPath)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, unknown> };
+    return new Set(Object.keys(parsed.scripts ?? {}));
+  } catch {
+    return null;
+  }
+}
+
+function npmScriptFindings(
+  line: string,
+  inFencedBlock: boolean,
+  lineNumber: number,
+  scripts: Set<string>,
+): Finding[] {
+  const text = inFencedBlock
+    ? line
+    : [...line.matchAll(INLINE_CODE_RE)].map((match) => match[1] ?? '').join(' ');
+  return [...text.matchAll(NPM_RUN_RE)]
+    .map((match) => match[1] ?? '')
+    .filter((name) => !scripts.has(name))
+    .map((name): Finding => ({
+      rule: 'agents/npm-script',
+      severity: 'error',
+      file: FILE_NAME,
+      line: lineNumber,
+      message: `npm run target "${name}" is not defined in package.json scripts.`,
+    }));
+}
+
 export function checkAgentsMdContent(
   content: string,
   rootDir: string,
@@ -138,8 +173,9 @@ export function checkAgentsMdContent(
   }
 
   const lines = content.split(/\r?\n/);
+  const scripts = readNpmScripts(rootDir);
   let inFencedBlock = false;
-  let ignoredPathLine = -1;
+  let disabledLine = -1;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
@@ -148,15 +184,19 @@ export function checkAgentsMdContent(
       inFencedBlock = !inFencedBlock;
       continue;
     }
-    if (inFencedBlock) {
+
+    if (trimmed === DISABLE_NEXT_LINE_COMMENT && !inFencedBlock) {
+      disabledLine = i + 1;
+      continue;
+    }
+    if (i === disabledLine) {
       continue;
     }
 
-    if (trimmed === DISABLE_NEXT_LINE_COMMENT) {
-      ignoredPathLine = i + 1;
-      continue;
+    if (scripts) {
+      findings.push(...npmScriptFindings(line, inFencedBlock, i + 1, scripts));
     }
-    if (i === ignoredPathLine) {
+    if (inFencedBlock) {
       continue;
     }
 

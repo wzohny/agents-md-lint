@@ -39,6 +39,7 @@ npx @wzohny/agents-md-lint --max-tokens 1500
 - `agents/token-budget` (`warn`): Estimated token count (`Math.ceil(chars / 4)`) exceeds `--max-tokens`.
 - `agents/broken-path` (`error`): Backticked relative repo paths and local Markdown link targets must exist on disk. External URLs, same-document anchors, CLI flags, and shell commands are ignored. A standalone `<!-- agents-md-lint-disable-next-line -->` comment outside a fenced block skips this rule on the immediately following line.
 - `agents/verification-gate` (`warn`): Should mention at least one verification/test/lint/build command.
+- `agents/npm-script` (`error`): Each `npm run <name>` in inline code or fenced blocks must match a `scripts` key in the `package.json` beside `AGENTS.md`. Skipped when there is no valid `package.json`. The `<!-- agents-md-lint-disable-next-line -->` directive also suppresses it.
 
 ### `llms.txt` (checked if present; silent if absent)
 
