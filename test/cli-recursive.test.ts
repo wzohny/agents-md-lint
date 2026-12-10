@@ -9,6 +9,22 @@ import type { LintResult } from '../src/types.js';
 
 const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
 
+test('--recursive skips symlinked directories', { skip: process.platform === 'win32' ? 'symlinks need extra privileges on Windows' : false }, (t) => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'agents-md-symlink-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'agents-md-outside-'));
+  t.after(() => fs.rmSync(target, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(target, 'AGENTS.md'), '# Run npm test\n');
+  fs.writeFileSync(path.join(outside, 'AGENTS.md'), '# Run npm test\n[missing](nope.md)\n');
+  fs.symlinkSync(outside, path.join(target, 'linked'), 'dir');
+
+  const recursive = spawnSync(process.execPath, [cli, target, '--json', '--recursive'], { encoding: 'utf8' });
+  assert.equal(recursive.status, 0, recursive.stderr);
+  const result: LintResult = JSON.parse(recursive.stdout);
+  assert.deepEqual(result.summary.filesChecked, ['AGENTS.md']);
+  assert.equal(result.findings.length, 0);
+});
+
 test('--recursive lints nested AGENTS.md files without scanning ignored directories', (t) => {
   const target = fs.mkdtempSync(path.join(os.tmpdir(), 'agents-md-recursive-'));
   t.after(() => fs.rmSync(target, { recursive: true, force: true }));
